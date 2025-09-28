@@ -35,11 +35,14 @@ const KeywordResearch: React.FC = () => {
     e.preventDefault();
     if (!searchQuery.trim()) return;
 
+    console.log('Starting keyword search for:', searchQuery.trim());
     setLoading(true);
     setError(null);
 
     try {
+      console.log('Calling apiService.researchKeyword...');
       const keywordData = await apiService.researchKeyword(searchQuery.trim());
+      console.log('Received keyword data:', keywordData);
       
       // Add to keywords list if not already present
       setKeywords(prev => {
@@ -50,7 +53,9 @@ const KeywordResearch: React.FC = () => {
       
       setSelectedKeyword(keywordData);
       setSearchQuery('');
+      console.log('Keyword search completed successfully');
     } catch (err) {
+      console.error('Keyword search error:', err);
       setError(err instanceof Error ? err.message : 'Failed to research keyword');
     } finally {
       setLoading(false);

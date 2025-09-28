@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { ThemeProvider } from './components/ui/ThemeProvider';
 import { AccessibilityProvider, SkipLink } from './components/ui/AccessibilityProvider';
@@ -31,10 +31,64 @@ const PageLoader = () => (
 );
 
 function AppContent() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [currentTab, setCurrentTab] = useState('dashboard');
+
+  // Map routes to tab IDs
+  const routeToTabMap: { [key: string]: string } = {
+    '/': 'dashboard',
+    '/site-audit': 'site-audit',
+    '/keyword-research': 'keywords',
+    '/competitor-analysis': 'competitors',
+    '/local-seo': 'local-seo',
+    '/content-editor': 'ai-content-generation',
+    '/bulk-audit': 'bulk-audit',
+    '/ai-seo': 'ai-seo',
+    '/email-marketing': 'email-marketing',
+    '/social-listening': 'social-listening',
+    '/content-marketing': 'content-marketing',
+    '/marketing-automation': 'marketing-automation',
+    '/lead-generation': 'lead-generation',
+    '/translation': 'translation',
+    '/integrations': 'integration-management'
+  };
+
+  // Map tab IDs to routes
+  const tabToRouteMap: { [key: string]: string } = {
+    'dashboard': '/',
+    'site-audit': '/site-audit',
+    'keywords': '/keyword-research',
+    'competitors': '/competitor-analysis',
+    'local-seo': '/local-seo',
+    'ai-content-generation': '/content-editor',
+    'bulk-audit': '/bulk-audit',
+    'ai-seo': '/ai-seo',
+    'email-marketing': '/email-marketing',
+    'social-listening': '/social-listening',
+    'content-marketing': '/content-marketing',
+    'marketing-automation': '/marketing-automation',
+    'lead-generation': '/lead-generation',
+    'translation': '/translation',
+    'integration-management': '/integrations'
+  };
+
+  // Update currentTab when route changes
+  useEffect(() => {
+    const tabId = routeToTabMap[location.pathname] || 'dashboard';
+    setCurrentTab(tabId);
+  }, [location.pathname]);
+
+  // Handle tab change from Layout component
+  const handleTabChange = (tabId: string) => {
+    const route = tabToRouteMap[tabId] || '/';
+    navigate(route);
+  };
+
   return (
     <>
       <SkipLink />
-      <Layout>
+      <Layout currentTab={currentTab} onTabChange={handleTabChange}>
         <main id="main-content" tabIndex={-1}>
           <Suspense fallback={<PageLoader />}>
             <Routes>
