@@ -1,6 +1,7 @@
 import os
 import json
 import time
+import requests
 from typing import Dict, List, Optional
 from dotenv import load_dotenv
 from .free_keyword_research import free_keyword_research

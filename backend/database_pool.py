@@ -217,17 +217,26 @@ class SEODatabase:
             result = cursor.fetchone()
             
             if result:
-                return {
-                    'id': result[0],
-                    'keyword': result[1],
-                    'volume': result[2],
-                    'difficulty': result[3],
-                    'cpc': result[4],
-                    'trend': json.loads(result[5]),
-                    'related_keywords': json.loads(result[6]),
-                    'created_at': result[7],
-                    'updated_at': result[8]
-                }
+                try:
+                    # Ensure we have enough columns in the result
+                    if len(result) < 9:
+                        print(f"Warning: Incomplete keyword data for '{keyword}', got {len(result)} columns, expected 9")
+                        return None
+                    
+                    return {
+                        'id': result[0],
+                        'keyword': result[1],
+                        'volume': result[2] if result[2] is not None else 0,
+                        'difficulty': result[3] if result[3] is not None else 0,
+                        'cpc': result[4] if result[4] is not None else 0.0,
+                        'trend': json.loads(result[5]) if result[5] else [],
+                        'related_keywords': json.loads(result[6]) if result[6] else [],
+                        'created_at': result[7],
+                        'updated_at': result[8]
+                    }
+                except (IndexError, json.JSONDecodeError) as e:
+                    print(f"Error parsing keyword data for '{keyword}': {e}")
+                    return None
             return None
     
     def insert_competitor(self, competitor_data):

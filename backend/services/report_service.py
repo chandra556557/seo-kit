@@ -171,7 +171,7 @@ class ReportService:
                     {"".join(f"<li>{page['url']} - {page['traffic']} visits (Pos: {page['position']:.1f})</li>" for page in report['top_pages'])}
                 </ol>
                 
-                {f"<h3>Critical Issues ({len(report['issues'])})</h3><ul>{"".join(f"<li>{issue['message']} - {issue['details']}</li>" for issue in report['issues'])}</ul>" if report['issues'] else ""}
+                {self._format_issues_html(report['issues']) if report['issues'] else ""}
             </body>
             </html>
             """
@@ -248,6 +248,17 @@ class ReportService:
         except Exception as e:
             self.logger.error(f"Failed to send Slack alert: {e}")
             return False
+            
+    def _format_issues_html(self, issues):
+        """Helper method to format issues as HTML."""
+        if not issues:
+            return ""
+        
+        issues_html = ''.join(
+            f'<li>{issue["message"]} - {issue["details"]}</li>' 
+            for issue in issues
+        )
+        return f'<h3>Critical Issues ({len(issues)})</h3><ul>{issues_html}</ul>'
             
     def schedule_reports(self) -> None:
         """Schedule weekly and monthly reports."""

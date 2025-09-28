@@ -30,6 +30,8 @@ export interface SiteAuditData {
   warnings: number;
   notices: number;
   health_score: number;
+  load_time?: number;
+  recommendations?: string[];
   issues: Array<{
     type: 'error' | 'warning' | 'notice';
     category: string;
@@ -38,8 +40,77 @@ export interface SiteAuditData {
     url?: string;
     count?: number;
     priority?: string;
+    recommendation?: string;
     broken_links?: string[];
   }>;
+}
+
+export interface BulkAuditResult {
+  url: string;
+  status: 'success' | 'error';
+  data?: SiteAuditData;
+  error?: string;
+}
+
+export interface BulkAuditResponse {
+  results: BulkAuditResult[];
+  total_processed: number;
+  successful: number;
+  failed: number;
+}
+
+export interface LocationData {
+  id?: number;
+  name: string;
+  address: string;
+  city: string;
+  state: string;
+  country: string;
+  latitude: number;
+  longitude: number;
+  radius: number;
+  created_at?: string;
+}
+
+export interface LocalRankingData {
+  id?: number;
+  location_id: number;
+  keyword: string;
+  position: number;
+  search_volume: number;
+  competition: string;
+  tracked_date: string;
+}
+
+export interface LocalCompetitorData {
+  id?: number;
+  location_id: number;
+  competitor_name: string;
+  competitor_address: string;
+  distance: number;
+  rating: number;
+  review_count: number;
+  website: string;
+}
+
+export interface LocalKeywordData {
+  id?: number;
+  location_id: number;
+  keyword: string;
+  search_volume: number;
+  competition: string;
+  relevance_score: number;
+}
+
+export interface LocalSEOPerformanceData {
+  id?: number;
+  location_id: number;
+  visibility_score: number;
+  ranking_score: number;
+  review_score: number;
+  citation_score: number;
+  overall_score: number;
+  tracked_date: string;
 }
 
 class ApiService {
@@ -159,6 +230,13 @@ class ApiService {
   }
 
   // Site Audit APIs
+  async bulkAuditSites(urls: string[]): Promise<any> {
+    return this.request('/bulk-audit', {
+      method: 'POST',
+      body: JSON.stringify({ urls }),
+    });
+  }
+
   async auditSite(url: string): Promise<SiteAuditData> {
     return this.request<SiteAuditData>('/site-audit', {
       method: 'POST',
@@ -413,6 +491,172 @@ class ApiService {
   // Health Check
   async healthCheck(): Promise<{ status: string; timestamp: string; version: string }> {
     return this.request('/health');
+  }
+
+  // Real-Time Learning APIs
+  async getRealTimeLearningStatus(): Promise<{
+    learning_rate: number;
+    model_updates: number;
+    performance_trend: string;
+    next_training: string;
+    is_active: boolean;
+    average_accuracy: number;
+    daily_updates: number;
+  }> {
+    return this.request('/ai/real-time-status');
+  }
+
+  async startRealTimeLearning(): Promise<{ success: boolean; message: string }> {
+    return this.post('/ai/real-time-learning/start', {});
+  }
+
+  async stopRealTimeLearning(): Promise<{ success: boolean; message: string }> {
+    return this.post('/ai/real-time-learning/stop', {});
+  }
+
+  async getLearningHistory(hours: number = 24): Promise<{
+    success: boolean;
+    history: Array<{
+      timestamp: string;
+      event_type: string;
+      model_name: string;
+      description: string;
+    }>;
+  }> {
+    return this.request(`/ai/real-time-learning/history?hours=${hours}`);
+  }
+
+  async adjustLearningParameters(params: {
+    learning_rate?: number;
+    retrain_interval?: number;
+  }): Promise<{ success: boolean; message: string }> {
+    return this.post('/ai/real-time-learning/adjust', params);
+  }
+
+  async forceRetrainModels(): Promise<{
+    success: boolean;
+    models_retrained?: string[];
+    timestamp?: string;
+    error?: string;
+  }> {
+    return this.post('/ai/real-time-learning/force-retrain', {});
+  }
+
+  // Advanced AI Engine APIs
+  async neuralNetworkPredict(data: {
+    keyword: string;
+    content?: string;
+  }): Promise<{
+    success: boolean;
+    prediction?: any;
+    error?: string;
+  }> {
+    return this.post('/ai/neural-network/predict', data);
+  }
+
+  async ensemblePredict(data: {
+    keyword: string;
+    content?: string;
+  }): Promise<{
+    success: boolean;
+    prediction?: any;
+    error?: string;
+  }> {
+    return this.post('/ai/ensemble/predict', data);
+  }
+
+  async deepContentOptimize(data: {
+    content: string;
+    target_keywords?: string[];
+  }): Promise<{
+    success: boolean;
+    optimization?: any;
+    error?: string;
+  }> {
+    return this.post('/ai/content/deep-optimize', data);
+  }
+
+  // NLP SEO Service APIs
+  async analyzeContentNLP(data: {
+    content: string;
+    target_keywords?: string[];
+  }): Promise<{
+    success: boolean;
+    analysis?: any;
+    error?: string;
+  }> {
+    return this.post('/ai/content/analyze', data);
+  }
+
+  async scoreContentSEO(data: {
+    content: string;
+    target_keywords?: string[];
+  }): Promise<{
+    success: boolean;
+    score?: any;
+    error?: string;
+  }> {
+    return this.post('/ai/content/score', data);
+  }
+
+  async competitiveContentAnalysis(data: {
+    your_content: string;
+    competitor_contents: string[];
+    target_keywords?: string[];
+  }): Promise<{
+    success: boolean;
+    analysis?: any;
+    error?: string;
+  }> {
+    return this.post('/ai/content/competitive-analysis', data);
+  }
+
+  // Geo-location APIs
+  async getLocations(): Promise<LocationData[]> {
+    return this.get('/geo/locations');
+  }
+
+  async addLocation(location: Omit<LocationData, 'id' | 'created_at'>): Promise<LocationData> {
+    return this.post('/geo/locations', location);
+  }
+
+  async getLocalRankings(locationId: number): Promise<LocalRankingData[]> {
+    return this.get(`/geo/rankings/${locationId}`);
+  }
+
+  async trackLocalRanking(locationId: number, keyword: string): Promise<LocalRankingData> {
+    return this.post(`/geo/rankings/${locationId}`, { keyword });
+  }
+
+  async getLocalCompetitors(locationId: number): Promise<LocalCompetitorData[]> {
+    return this.get(`/geo/competitors/${locationId}`);
+  }
+
+  async getLocalKeywords(locationId: number): Promise<LocalKeywordData[]> {
+    return this.get(`/geo/keywords/${locationId}`);
+  }
+
+  async getLocalSEOPerformance(locationId: number): Promise<LocalSEOPerformanceData> {
+    return this.get(`/geo/performance/${locationId}`);
+  }
+
+  async getGeoAnalytics(): Promise<{
+    total_locations: number;
+    avg_visibility_score: number;
+    top_performing_location: string;
+    total_tracked_keywords: number;
+    avg_ranking_position: number;
+    locations: Array<{
+      id: number;
+      name: string;
+      city: string;
+      state: string;
+      visibility_score: number;
+      ranking_score: number;
+      tracked_keywords: number;
+    }>;
+  }> {
+    return this.get('/geo/analytics');
   }
 }
 

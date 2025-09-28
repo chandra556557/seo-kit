@@ -65,8 +65,13 @@ class FreeKeywordResearch:
             url = f"https://suggestqueries.google.com/complete/search?q={quote_plus(keyword)}&client=youtube"
             response = self.session.get(url, timeout=10)
             if response.status_code == 200:
-                suggestions = response.json()[1]
-                all_suggestions.update(suggestions[:5])
+                try:
+                    data = response.json()
+                    if len(data) > 1 and isinstance(data[1], list):
+                        suggestions = data[1]
+                        all_suggestions.update(suggestions[:5])
+                except (ValueError, IndexError, TypeError) as json_error:
+                    print(f"YouTube Autocomplete JSON parsing error: {json_error}")
         except Exception as e:
             print(f"YouTube Autocomplete error: {e}")
         
@@ -103,6 +108,32 @@ class FreeKeywordResearch:
         }
         
         return result
+
+    def _calculate_relevance_score(self, original_keyword: str, suggestion: str) -> float:
+        """Calculate relevance score between original keyword and suggestion"""
+        original_words = set(original_keyword.lower().split())
+        suggestion_words = set(suggestion.lower().split())
+        
+        # Calculate word overlap
+        common_words = original_words.intersection(suggestion_words)
+        if not original_words:
+            return 0.0
+        
+        # Base score from word overlap
+        overlap_score = len(common_words) / len(original_words)
+        
+        # Bonus for containing the original keyword as substring
+        if original_keyword.lower() in suggestion.lower():
+            overlap_score += 0.3
+        
+        # Penalty for being too different in length
+        length_diff = abs(len(original_keyword) - len(suggestion)) / max(len(original_keyword), len(suggestion))
+        length_penalty = length_diff * 0.2
+        
+        # Final score (0-1 range)
+        final_score = max(0.0, min(1.0, overlap_score - length_penalty))
+        
+        return round(final_score, 2)
 
     def get_related_searches(self, keyword: str) -> List[str]:
         """Get related searches from Google search results"""

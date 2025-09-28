@@ -1,76 +1,75 @@
-import React, { useState, Suspense } from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
+import { ThemeProvider } from './components/ui/ThemeProvider';
+import { AccessibilityProvider, SkipLink } from './components/ui/AccessibilityProvider';
 import Layout from './components/Layout';
+import Dashboard from './components/Dashboard';
+import { LoadingSpinner } from './components/ui/LoadingStates';
 
-// Lazy load all components for code splitting
-const DashboardPage = React.lazy(() => import('./pages/DashboardPage'));
-const KeywordResearch = React.lazy(() => import('./components/KeywordResearch'));
-const CompetitorAnalysis = React.lazy(() => import('./components/CompetitorAnalysis'));
-const SiteAudit = React.lazy(() => import('./components/SiteAudit'));
-const AdvancedSEO = React.lazy(() => import('./components/AdvancedSEO'));
-const AISEO = React.lazy(() => import('./components/AISEO'));
-const SocialMediaDashboard = React.lazy(() => import('./components/SocialMediaDashboard'));
-const SocialListening = React.lazy(() => import('./components/SocialListening'));
-const EmailMarketing = React.lazy(() => import('./components/EmailMarketing'));
-const LeadGeneration = React.lazy(() => import('./components/LeadGeneration'));
-const PaidAdvertising = React.lazy(() => import('./components/PaidAdvertising'));
-const ContentMarketing = React.lazy(() => import('./components/ContentMarketing'));
-const MarketingAutomation = React.lazy(() => import('./components/MarketingAutomation'));
-const AnalyticsReporting = React.lazy(() => import('./components/AnalyticsReporting'));
-const IntegrationManagement = React.lazy(() => import('./components/IntegrationManagement'));
+// Lazy load components for better performance
+const SiteAudit = lazy(() => import('./components/SiteAudit'));
+const KeywordResearch = lazy(() => import('./components/KeywordResearch'));
+const CompetitorAnalysis = lazy(() => import('./components/CompetitorAnalysis'));
+const LocalSEO = lazy(() => import('./components/LocalSEO'));
+const ContentEditor = lazy(() => import('./components/ai-content/ContentEditor'));
+const BulkAudit = lazy(() => import('./components/BulkAudit'));
+const AISEO = lazy(() => import('./components/AISEO'));
+const EmailMarketing = lazy(() => import('./components/EmailMarketing'));
+const SocialListening = lazy(() => import('./components/SocialListening'));
+const ContentMarketing = lazy(() => import('./components/ContentMarketing'));
+const MarketingAutomation = lazy(() => import('./components/MarketingAutomation'));
+const LeadGeneration = lazy(() => import('./components/LeadGeneration'));
+const TranslationService = lazy(() => import('./components/ai-content/TranslationService'));
+const IntegrationManagement = lazy(() => import('./components/IntegrationManagement'));
 
-// Loading component for Suspense fallback
-const LoadingSpinner: React.FC = () => (
-  <div className="flex items-center justify-center min-h-screen">
-    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-    <span className="ml-3 text-gray-600">Loading...</span>
+// Loading fallback component
+const PageLoader = () => (
+  <div className="flex items-center justify-center min-h-[400px]" role="status" aria-label="Loading page content">
+    <LoadingSpinner size="lg" />
+    <span className="sr-only">Loading page content...</span>
   </div>
 );
 
-// This component handles the layout and routing
-const AppContent: React.FC = () => {
-  const location = useLocation();
-  const navigate = useNavigate();
-  
-  // Extract the current tab from the URL path
-  const currentTab = location.pathname.split('/')[1] || 'dashboard';
-  
-  const handleTabChange = (tab: string) => {
-    navigate(`/${tab === 'dashboard' ? '' : tab}`);
-  };
-
+function AppContent() {
   return (
-    <Layout currentTab={currentTab} onTabChange={handleTabChange}>
-      <Suspense fallback={<LoadingSpinner />}>
-        <Routes>
-          <Route path="/" element={<DashboardPage />} />
-          <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/keywords" element={<KeywordResearch />} />
-          <Route path="/competitors" element={<CompetitorAnalysis />} />
-          <Route path="/site-audit" element={<SiteAudit />} />
-          <Route path="/advanced-seo" element={<AdvancedSEO />} />
-          <Route path="/ai-seo" element={<AISEO />} />
-          <Route path="/social-media" element={<SocialMediaDashboard />} />
-          <Route path="/social-listening" element={<SocialListening />} />
-          <Route path="/email-marketing" element={<EmailMarketing />} />
-          <Route path="/lead-generation" element={<LeadGeneration />} />
-          <Route path="/paid-advertising" element={<PaidAdvertising />} />
-          <Route path="/content-marketing" element={<ContentMarketing />} />
-          <Route path="/marketing-automation" element={<MarketingAutomation />} />
-          <Route path="/analytics-reporting" element={<AnalyticsReporting />} />
-          <Route path="/integration-management" element={<IntegrationManagement />} />
-        </Routes>
-      </Suspense>
-    </Layout>
+    <>
+      <SkipLink />
+      <Layout>
+        <main id="main-content" tabIndex={-1}>
+          <Suspense fallback={<PageLoader />}>
+            <Routes>
+              <Route path="/" element={<Dashboard />} />
+              <Route path="/site-audit" element={<SiteAudit />} />
+              <Route path="/keyword-research" element={<KeywordResearch />} />
+              <Route path="/competitor-analysis" element={<CompetitorAnalysis />} />
+              <Route path="/local-seo" element={<LocalSEO />} />
+              <Route path="/content-editor" element={<ContentEditor />} />
+              <Route path="/bulk-audit" element={<BulkAudit />} />
+              <Route path="/ai-seo" element={<AISEO />} />
+              <Route path="/email-marketing" element={<EmailMarketing />} />
+              <Route path="/social-listening" element={<SocialListening />} />
+              <Route path="/content-marketing" element={<ContentMarketing />} />
+              <Route path="/marketing-automation" element={<MarketingAutomation />} />
+              <Route path="/lead-generation" element={<LeadGeneration />} />
+              <Route path="/translation" element={<TranslationService />} />
+              <Route path="/integrations" element={<IntegrationManagement />} />
+            </Routes>
+          </Suspense>
+        </main>
+      </Layout>
+    </>
   );
-};
+}
 
-// Main App component with Router
 function App() {
   return (
-    <Router>
-      <AppContent />
-    </Router>
+    <AccessibilityProvider>
+      <ThemeProvider>
+        <Router>
+          <AppContent />
+        </Router>
+      </ThemeProvider>
+    </AccessibilityProvider>
   );
 }
 

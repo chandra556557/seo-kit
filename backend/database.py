@@ -90,11 +90,234 @@ class SEODatabase:
             )
         ''')
         
+        # Locations table for geo-targeting
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS locations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                city TEXT,
+                state TEXT,
+                country TEXT,
+                latitude REAL,
+                longitude REAL,
+                radius INTEGER DEFAULT 10,
+                is_active BOOLEAN DEFAULT 1,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+        
+        # Local rankings table
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS local_rankings (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                location_id INTEGER,
+                keyword TEXT NOT NULL,
+                position INTEGER,
+                url TEXT,
+                search_volume INTEGER,
+                local_pack_position INTEGER,
+                gmb_ranking INTEGER,
+                tracked_date DATE,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (location_id) REFERENCES locations (id)
+            )
+        ''')
+        
+        # Local competitors table
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS local_competitors (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                location_id INTEGER,
+                competitor_name TEXT NOT NULL,
+                competitor_url TEXT,
+                gmb_name TEXT,
+                address TEXT,
+                phone TEXT,
+                rating REAL,
+                review_count INTEGER,
+                category TEXT,
+                distance_km REAL,
+                visibility_score REAL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (location_id) REFERENCES locations (id)
+            )
+        ''')
+        
+        # Local keyword suggestions table
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS local_keyword_suggestions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                location_id INTEGER,
+                keyword TEXT NOT NULL,
+                search_volume INTEGER,
+                competition TEXT,
+                local_intent_score REAL,
+                suggested_date DATE,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (location_id) REFERENCES locations (id)
+            )
+        ''')
+        
+        # Local SEO performance table
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS local_seo_performance (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                location_id INTEGER,
+                metric_name TEXT NOT NULL,
+                metric_value REAL,
+                metric_date DATE,
+                comparison_period TEXT,
+                improvement_percentage REAL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (location_id) REFERENCES locations (id)
+            )
+        ''')
+        
+        # AI Content Generation Tables
+        
+        # Content templates table
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS content_templates (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                type TEXT NOT NULL, -- 'blog_post', 'meta_description', 'product_description', 'social_post'
+                template_content TEXT NOT NULL,
+                variables TEXT, -- JSON array of template variables
+                seo_guidelines TEXT, -- JSON object with SEO rules
+                language TEXT DEFAULT 'en',
+                is_active BOOLEAN DEFAULT 1,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+        
+        # Generated content table
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS generated_content (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                template_id INTEGER,
+                title TEXT,
+                content TEXT NOT NULL,
+                meta_description TEXT,
+                keywords TEXT, -- JSON array of target keywords
+                content_type TEXT NOT NULL, -- 'blog_post', 'meta_description', 'product_description'
+                language TEXT DEFAULT 'en',
+                word_count INTEGER,
+                readability_score REAL,
+                ai_model_used TEXT,
+                generation_prompt TEXT,
+                user_input TEXT, -- Original user input/requirements
+                status TEXT DEFAULT 'draft', -- 'draft', 'published', 'archived'
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (template_id) REFERENCES content_templates (id)
+            )
+        ''')
+        
+        # SEO scores table for real-time scoring
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS seo_scores (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                content_id INTEGER,
+                overall_score INTEGER, -- 0-100
+                keyword_density REAL,
+                title_optimization INTEGER, -- 0-100
+                meta_description_score INTEGER, -- 0-100
+                heading_structure_score INTEGER, -- 0-100
+                content_length_score INTEGER, -- 0-100
+                readability_score INTEGER, -- 0-100
+                internal_links_score INTEGER, -- 0-100
+                image_optimization_score INTEGER, -- 0-100
+                suggestions TEXT, -- JSON array of improvement suggestions
+                analyzed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (content_id) REFERENCES generated_content (id)
+            )
+        ''')
+        
+        # Content gaps analysis table
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS content_gaps (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                competitor_domain TEXT NOT NULL,
+                missing_keyword TEXT NOT NULL,
+                search_volume INTEGER,
+                difficulty_score INTEGER,
+                content_type_suggestion TEXT,
+                priority_score REAL, -- 0-1 based on opportunity
+                gap_reason TEXT, -- Why this is a gap
+                suggested_title TEXT,
+                suggested_outline TEXT, -- JSON array of content sections
+                analysis_date DATE,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+        
+        # Multi-language translations table
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS content_translations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                original_content_id INTEGER,
+                target_language TEXT NOT NULL,
+                translated_title TEXT,
+                translated_content TEXT NOT NULL,
+                translated_meta_description TEXT,
+                localized_keywords TEXT, -- JSON array of localized keywords
+                cultural_adaptations TEXT, -- JSON array of cultural adaptation notes
+                translation_quality_score REAL, -- 0-1
+                seo_localization_score REAL, -- 0-1
+                cultural_adaptation_notes TEXT,
+                translator_model TEXT, -- AI model used for translation
+                human_reviewed BOOLEAN DEFAULT 0,
+                status TEXT DEFAULT 'draft', -- 'draft', 'published', 'needs_review'
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (original_content_id) REFERENCES generated_content (id)
+            )
+        ''')
+        
+        # Content performance tracking
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS content_performance (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                content_id INTEGER,
+                metric_name TEXT NOT NULL, -- 'page_views', 'bounce_rate', 'time_on_page', 'conversions'
+                metric_value REAL,
+                measurement_date DATE,
+                traffic_source TEXT, -- 'organic', 'social', 'direct', 'referral'
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (content_id) REFERENCES generated_content (id)
+            )
+        ''')
+        
         # Create indexes for better performance
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_keywords_keyword ON keywords(keyword)')
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_competitors_domain ON competitors(domain)')
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_audits_url ON site_audits(url)')
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_audits_created ON site_audits(created_at)')
+        
+        # Create indexes for geo-location tables
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_locations_city ON locations(city)')
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_locations_state ON locations(state)')
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_local_rankings_location ON local_rankings(location_id)')
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_local_rankings_keyword ON local_rankings(keyword)')
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_local_competitors_location ON local_competitors(location_id)')
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_local_keywords_location ON local_keyword_suggestions(location_id)')
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_local_performance_location ON local_seo_performance(location_id)')
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_local_performance_date ON local_seo_performance(metric_date)')
+        
+        # Create indexes for AI content generation tables
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_content_templates_type ON content_templates(type)')
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_generated_content_type ON generated_content(content_type)')
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_generated_content_status ON generated_content(status)')
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_generated_content_language ON generated_content(language)')
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_seo_scores_content ON seo_scores(content_id)')
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_content_gaps_keyword ON content_gaps(missing_keyword)')
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_content_gaps_priority ON content_gaps(priority_score)')
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_translations_content ON content_translations(original_content_id)')
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_translations_language ON content_translations(target_language)')
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_content_performance_content ON content_performance(content_id)')
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_content_performance_date ON content_performance(measurement_date)')
         
         conn.commit()
         conn.close()

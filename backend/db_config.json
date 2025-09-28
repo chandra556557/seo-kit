@@ -1,0 +1,29 @@
+{
+  "type": "sqlite",
+  "database": "seo_ai_database.db",
+  "postgresql_backup": {
+    "type": "postgresql",
+    "host": "localhost",
+    "port": 5432,
+    "database": "seo_ai_db",
+    "user": "seo_ai_user",
+    "password": "seo_ai_secure_password_2024",
+    "ssl_mode": "prefer"
+  },
+  "connection_pool": {
+    "min_connections": 5,
+    "max_connections": 20,
+    "connection_timeout": 30
+  },
+  "backup": {
+    "enabled": true,
+    "schedule": "0 2 * * *",
+    "retention_days": 30,
+    "backup_path": "/opt/seo-ai-app/backups"
+  },
+  "monitoring": {
+    "enabled": true,
+    "log_slow_queries": true,
+    "slow_query_threshold": 1000
+  }
+}

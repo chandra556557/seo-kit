@@ -13,7 +13,11 @@ import {
   ArrowTrendingDownIcon,
   SparklesIcon,
   AcademicCapIcon,
-  BeakerIcon
+  BeakerIcon,
+  BookOpenIcon,
+  CircleStackIcon,
+  ClockIcon,
+  RocketLaunchIcon
 } from '@heroicons/react/24/outline';
 import { apiService } from '../services/api';
 
@@ -48,6 +52,29 @@ interface PredictionResult {
   optimization_suggestions?: string[];
 }
 
+interface ContentAnalysisResult {
+  seo_score?: number;
+  readability?: any;
+  sentiment?: any;
+  keyword_analysis?: any;
+  structure?: any;
+  optimization_suggestions?: string[];
+}
+
+interface NeuralNetworkPrediction {
+  ranking_prediction?: number;
+  confidence_score?: number;
+  feature_importance?: any;
+  model_explanation?: string[];
+}
+
+interface RealTimeLearning {
+  learning_rate?: number;
+  model_updates?: number;
+  performance_trend?: string;
+  next_training?: string;
+}
+
 const AISEO: React.FC = () => {
   const [activeTab, setActiveTab] = useState('predictions');
   const [loading, setLoading] = useState(false);
@@ -78,6 +105,29 @@ const AISEO: React.FC = () => {
   });
   const [predictionResult, setPredictionResult] = useState<PredictionResult | null>(null);
 
+  // Advanced AI Features State
+  const [contentAnalysisText, setContentAnalysisText] = useState('');
+  const [contentAnalysisKeyword, setContentAnalysisKeyword] = useState('');
+  const [contentAnalysisResult, setContentAnalysisResult] = useState<ContentAnalysisResult | null>(null);
+  
+  const [neuralNetworkData, setNeuralNetworkData] = useState({
+    domain: '',
+    target_keyword: '',
+    content_features: {
+      word_count: 1500,
+      keyword_density: 2.1,
+      readability_score: 65,
+      backlink_count: 25,
+      domain_authority: 45,
+      page_speed: 85,
+      mobile_score: 90
+    }
+  });
+  const [neuralNetworkResult, setNeuralNetworkResult] = useState<NeuralNetworkPrediction | null>(null);
+  
+  const [realTimeLearning, setRealTimeLearning] = useState<RealTimeLearning | null>(null);
+  const [ensembleResults, setEnsembleResults] = useState<any>(null);
+
   // Pattern Analysis State
   const [patternDomain, setPatternDomain] = useState('');
   const [patternResults, setPatternResults] = useState<any>(null);
@@ -94,6 +144,10 @@ const AISEO: React.FC = () => {
 
   const tabs = [
     { id: 'predictions', name: 'AI Predictions', icon: BrainIcon },
+    { id: 'nlp-analysis', name: 'NLP Content Analysis', icon: BookOpenIcon },
+    { id: 'neural-networks', name: 'Neural Networks', icon: CircleStackIcon },
+    { id: 'real-time-learning', name: 'Real-Time Learning', icon: ClockIcon },
+    { id: 'ensemble-models', name: 'Ensemble Models', icon: RocketLaunchIcon },
     { id: 'patterns', name: 'Pattern Analysis', icon: ChartBarIcon },
     { id: 'insights', name: 'Predictive Insights', icon: LightBulbIcon },
     { id: 'learning', name: 'Learning Progress', icon: AcademicCapIcon },
@@ -103,6 +157,7 @@ const AISEO: React.FC = () => {
   useEffect(() => {
     loadModelPerformance();
     loadLearningInsights();
+    loadRealTimeLearningStatus();
   }, []);
 
   const loadModelPerformance = async () => {
@@ -124,6 +179,19 @@ const AISEO: React.FC = () => {
     }
   };
 
+  const loadRealTimeLearningStatus = async () => {
+    try {
+      // This would be a new API endpoint for real-time learning status
+      const response = await fetch('/api/ai/real-time-learning-status');
+      if (response.ok) {
+        const data = await response.json();
+        setRealTimeLearning(data);
+      }
+    } catch (err) {
+      console.error('Error loading real-time learning status:', err);
+    }
+  };
+
   const handlePrediction = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -140,6 +208,88 @@ const AISEO: React.FC = () => {
       setPredictionResult(result);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to make prediction');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleContentAnalysis = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!contentAnalysisText.trim()) return;
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      // This would call the new NLP service
+      const response = await fetch('/api/ai/analyze-content', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          content: contentAnalysisText,
+          target_keyword: contentAnalysisKeyword || null
+        })
+      });
+
+      if (!response.ok) throw new Error('Failed to analyze content');
+      
+      const result = await response.json();
+      setContentAnalysisResult(result);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to analyze content');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleNeuralNetworkPrediction = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!neuralNetworkData.domain.trim()) return;
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      // This would call the advanced AI engine
+      const response = await fetch('/api/ai/neural-network-prediction', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(neuralNetworkData)
+      });
+
+      if (!response.ok) throw new Error('Failed to get neural network prediction');
+      
+      const result = await response.json();
+      setNeuralNetworkResult(result);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to get neural network prediction');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleEnsemblePrediction = async () => {
+    setLoading(true);
+    setError(null);
+
+    try {
+      // This would call the ensemble model endpoint
+      const response = await fetch('/api/ai/ensemble-prediction', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          domain: neuralNetworkData.domain,
+          keyword: neuralNetworkData.target_keyword,
+          features: neuralNetworkData.content_features
+        })
+      });
+
+      if (!response.ok) throw new Error('Failed to get ensemble prediction');
+      
+      const result = await response.json();
+      setEnsembleResults(result);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to get ensemble prediction');
     } finally {
       setLoading(false);
     }
@@ -187,6 +337,7 @@ const AISEO: React.FC = () => {
       const result = await apiService.retrainAIModels();
       await loadModelPerformance();
       await loadLearningInsights();
+      await loadRealTimeLearningStatus();
       alert('Models retrained successfully!');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to retrain models');
@@ -200,6 +351,382 @@ const AISEO: React.FC = () => {
     if (confidence >= 60) return 'text-yellow-600';
     return 'text-red-600';
   };
+
+  const getScoreColor = (score: number) => {
+    if (score >= 80) return 'text-green-600 bg-green-50';
+    if (score >= 60) return 'text-yellow-600 bg-yellow-50';
+    return 'text-red-600 bg-red-50';
+  };
+
+  const renderNLPAnalysisTab = () => (
+    <div className="space-y-6">
+      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+        <div className="flex items-center space-x-2 mb-4">
+          <BookOpenIcon className="h-5 w-5 text-blue-600" />
+          <h3 className="text-lg font-semibold text-gray-900">Advanced Content Analysis</h3>
+        </div>
+        
+        <form onSubmit={handleContentAnalysis} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Content to Analyze
+            </label>
+            <textarea
+              value={contentAnalysisText}
+              onChange={(e) => setContentAnalysisText(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              rows={8}
+              placeholder="Paste your content here for comprehensive NLP analysis..."
+              required
+            />
+          </div>
+          
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Target Keyword (Optional)
+            </label>
+            <input
+              type="text"
+              value={contentAnalysisKeyword}
+              onChange={(e) => setContentAnalysisKeyword(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              placeholder="e.g., digital marketing"
+            />
+          </div>
+          
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
+          >
+            {loading ? (
+              <>
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                <span>Analyzing...</span>
+              </>
+            ) : (
+              <>
+                <MagnifyingGlassIcon className="h-4 w-4" />
+                <span>Analyze Content</span>
+              </>
+            )}
+          </button>
+        </form>
+      </div>
+
+      {contentAnalysisResult && (
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+          <h4 className="text-lg font-semibold text-gray-900 mb-4">Analysis Results</h4>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+            {contentAnalysisResult.seo_score && (
+              <div className={`p-4 rounded-lg ${getScoreColor(contentAnalysisResult.seo_score)}`}>
+                <div className="text-2xl font-bold">{contentAnalysisResult.seo_score}%</div>
+                <div className="text-sm">SEO Score</div>
+              </div>
+            )}
+            
+            {contentAnalysisResult.readability?.flesch_reading_ease && (
+              <div className={`p-4 rounded-lg ${getScoreColor(contentAnalysisResult.readability.flesch_reading_ease)}`}>
+                <div className="text-2xl font-bold">{Math.round(contentAnalysisResult.readability.flesch_reading_ease)}</div>
+                <div className="text-sm">Readability Score</div>
+              </div>
+            )}
+            
+            {contentAnalysisResult.sentiment?.overall_sentiment?.compound && (
+              <div className={`p-4 rounded-lg ${contentAnalysisResult.sentiment.overall_sentiment.compound > 0 ? 'text-green-600 bg-green-50' : 'text-red-600 bg-red-50'}`}>
+                <div className="text-2xl font-bold">{(contentAnalysisResult.sentiment.overall_sentiment.compound * 100).toFixed(1)}%</div>
+                <div className="text-sm">Sentiment Score</div>
+              </div>
+            )}
+          </div>
+
+          {contentAnalysisResult.optimization_suggestions && (
+            <div className="mt-4">
+              <h5 className="font-semibold text-gray-900 mb-2">Optimization Suggestions</h5>
+              <ul className="space-y-2">
+                {contentAnalysisResult.optimization_suggestions.map((suggestion, index) => (
+                  <li key={index} className="flex items-start space-x-2">
+                    <LightBulbIcon className="h-4 w-4 text-yellow-500 mt-0.5 flex-shrink-0" />
+                    <span className="text-sm text-gray-700">{suggestion}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
+  const renderNeuralNetworkTab = () => (
+    <div className="space-y-6">
+      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+        <div className="flex items-center space-x-2 mb-4">
+          <CircleStackIcon className="h-5 w-5 text-purple-600" />
+          <h3 className="text-lg font-semibold text-gray-900">Neural Network Predictions</h3>
+        </div>
+        
+        <form onSubmit={handleNeuralNetworkPrediction} className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Domain</label>
+              <input
+                type="text"
+                value={neuralNetworkData.domain}
+                onChange={(e) => setNeuralNetworkData({...neuralNetworkData, domain: e.target.value})}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+                placeholder="example.com"
+                required
+              />
+            </div>
+            
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Target Keyword</label>
+              <input
+                type="text"
+                value={neuralNetworkData.target_keyword}
+                onChange={(e) => setNeuralNetworkData({...neuralNetworkData, target_keyword: e.target.value})}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+                placeholder="digital marketing"
+                required
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Word Count</label>
+              <input
+                type="number"
+                value={neuralNetworkData.content_features.word_count}
+                onChange={(e) => setNeuralNetworkData({
+                  ...neuralNetworkData, 
+                  content_features: {...neuralNetworkData.content_features, word_count: parseInt(e.target.value)}
+                })}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+              />
+            </div>
+            
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Keyword Density (%)</label>
+              <input
+                type="number"
+                step="0.1"
+                value={neuralNetworkData.content_features.keyword_density}
+                onChange={(e) => setNeuralNetworkData({
+                  ...neuralNetworkData, 
+                  content_features: {...neuralNetworkData.content_features, keyword_density: parseFloat(e.target.value)}
+                })}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+              />
+            </div>
+            
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Backlinks</label>
+              <input
+                type="number"
+                value={neuralNetworkData.content_features.backlink_count}
+                onChange={(e) => setNeuralNetworkData({
+                  ...neuralNetworkData, 
+                  content_features: {...neuralNetworkData.content_features, backlink_count: parseInt(e.target.value)}
+                })}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+              />
+            </div>
+            
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Domain Authority</label>
+              <input
+                type="number"
+                value={neuralNetworkData.content_features.domain_authority}
+                onChange={(e) => setNeuralNetworkData({
+                  ...neuralNetworkData, 
+                  content_features: {...neuralNetworkData.content_features, domain_authority: parseInt(e.target.value)}
+                })}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+              />
+            </div>
+          </div>
+          
+          <div className="flex space-x-4">
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex-1 bg-purple-600 text-white py-2 px-4 rounded-md hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
+            >
+              {loading ? (
+                <>
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                  <span>Processing...</span>
+                </>
+              ) : (
+                <>
+                  <BrainIcon className="h-4 w-4" />
+                  <span>Neural Network Prediction</span>
+                </>
+              )}
+            </button>
+            
+            <button
+              type="button"
+              onClick={handleEnsemblePrediction}
+              disabled={loading}
+              className="flex-1 bg-indigo-600 text-white py-2 px-4 rounded-md hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
+            >
+              <RocketLaunchIcon className="h-4 w-4" />
+              <span>Ensemble Prediction</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {neuralNetworkResult && (
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+          <h4 className="text-lg font-semibold text-gray-900 mb-4">Neural Network Results</h4>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+            {neuralNetworkResult.ranking_prediction && (
+              <div className="p-4 bg-purple-50 rounded-lg">
+                <div className="text-2xl font-bold text-purple-600">#{neuralNetworkResult.ranking_prediction}</div>
+                <div className="text-sm text-gray-600">Predicted Ranking</div>
+              </div>
+            )}
+            
+            {neuralNetworkResult.confidence_score && (
+              <div className={`p-4 rounded-lg ${getScoreColor(neuralNetworkResult.confidence_score * 100)}`}>
+                <div className="text-2xl font-bold">{(neuralNetworkResult.confidence_score * 100).toFixed(1)}%</div>
+                <div className="text-sm">Confidence Score</div>
+              </div>
+            )}
+          </div>
+
+          {neuralNetworkResult.model_explanation && (
+            <div className="mt-4">
+              <h5 className="font-semibold text-gray-900 mb-2">Model Explanation</h5>
+              <ul className="space-y-2">
+                {neuralNetworkResult.model_explanation.map((explanation, index) => (
+                  <li key={index} className="flex items-start space-x-2">
+                    <InformationCircleIcon className="h-4 w-4 text-blue-500 mt-0.5 flex-shrink-0" />
+                    <span className="text-sm text-gray-700">{explanation}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+
+      {ensembleResults && (
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+          <h4 className="text-lg font-semibold text-gray-900 mb-4">Ensemble Model Results</h4>
+          
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {ensembleResults.models && ensembleResults.models.map((model: any, index: number) => (
+              <div key={index} className="p-4 bg-indigo-50 rounded-lg">
+                <div className="font-semibold text-indigo-900">{model.name}</div>
+                <div className="text-2xl font-bold text-indigo-600">#{model.prediction}</div>
+                <div className="text-sm text-gray-600">Confidence: {(model.confidence * 100).toFixed(1)}%</div>
+              </div>
+            ))}
+          </div>
+          
+          {ensembleResults.final_prediction && (
+            <div className="mt-4 p-4 bg-gradient-to-r from-indigo-500 to-purple-600 text-white rounded-lg">
+              <div className="text-lg font-semibold">Final Ensemble Prediction</div>
+              <div className="text-3xl font-bold">#{ensembleResults.final_prediction}</div>
+              <div className="text-sm opacity-90">Weighted average from all models</div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
+  const renderRealTimeLearningTab = () => (
+    <div className="space-y-6">
+      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center space-x-2">
+            <ClockIcon className="h-5 w-5 text-green-600" />
+            <h3 className="text-lg font-semibold text-gray-900">Real-Time Learning Status</h3>
+          </div>
+          <div className="flex items-center space-x-2">
+            <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+            <span className="text-sm text-green-600">Active</span>
+          </div>
+        </div>
+        
+        {realTimeLearning && (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <div className="p-4 bg-green-50 rounded-lg">
+              <div className="text-2xl font-bold text-green-600">{(realTimeLearning.learning_rate * 100).toFixed(2)}%</div>
+              <div className="text-sm text-gray-600">Learning Rate</div>
+            </div>
+            
+            <div className="p-4 bg-blue-50 rounded-lg">
+              <div className="text-2xl font-bold text-blue-600">{realTimeLearning.model_updates}</div>
+              <div className="text-sm text-gray-600">Model Updates Today</div>
+            </div>
+            
+            <div className="p-4 bg-purple-50 rounded-lg">
+              <div className="text-2xl font-bold text-purple-600">{realTimeLearning.performance_trend}</div>
+              <div className="text-sm text-gray-600">Performance Trend</div>
+            </div>
+            
+            <div className="p-4 bg-orange-50 rounded-lg">
+              <div className="text-sm font-bold text-orange-600">{realTimeLearning.next_training}</div>
+              <div className="text-sm text-gray-600">Next Training</div>
+            </div>
+          </div>
+        )}
+        
+        <div className="space-y-4">
+          <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+            <div>
+              <div className="font-semibold text-gray-900">Continuous Model Improvement</div>
+              <div className="text-sm text-gray-600">Models automatically learn from new data</div>
+            </div>
+            <CheckCircleIcon className="h-6 w-6 text-green-500" />
+          </div>
+          
+          <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+            <div>
+              <div className="font-semibold text-gray-900">Performance Monitoring</div>
+              <div className="text-sm text-gray-600">Real-time tracking of model accuracy</div>
+            </div>
+            <PresentationChartLineIcon className="h-6 w-6 text-blue-500" />
+          </div>
+          
+          <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+            <div>
+              <div className="font-semibold text-gray-900">Adaptive Learning</div>
+              <div className="text-sm text-gray-600">Learning rate adjusts based on performance</div>
+            </div>
+            <FireIcon className="h-6 w-6 text-red-500" />
+          </div>
+        </div>
+        
+        <button
+          onClick={handleModelRetrain}
+          disabled={loading}
+          className="w-full mt-6 bg-green-600 text-white py-2 px-4 rounded-md hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
+        >
+          {loading ? (
+            <>
+              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+              <span>Retraining...</span>
+            </>
+          ) : (
+            <>
+              <BeakerIcon className="h-4 w-4" />
+              <span>Force Model Retrain</span>
+            </>
+          )}
+        </button>
+      </div>
+    </div>
+  );
 
   const getLearningStageColor = (stage: string) => {
     switch (stage) {
@@ -613,7 +1140,7 @@ const AISEO: React.FC = () => {
               <button
                 onClick={handleModelRetrain}
                 disabled={loading}
-                className="bg-gradient-to-r from-indigo-600 to-purple-600 text-white px-6 py-2 rounded-lg hover:from-indigo-700 hover:to-purple-700 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed font-medium"
+                className="bg-gradient-to-r from-indigo-600 to-purple-600 text-white px-6 py-3 rounded-xl hover:from-indigo-700 hover:to-purple-700 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed font-medium"
               >
                 {loading ? 'Retraining...' : 'Retrain Models'}
               </button>
@@ -684,7 +1211,7 @@ const AISEO: React.FC = () => {
                 <div key={index} className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
                   <div className="flex items-center justify-between mb-4">
                     <h4 className="text-lg font-semibold text-gray-900">{model.model_name}</h4>
-                    <span className="px-3 py-1 bg-blue-100 text-blue-800 text-sm rounded-full">
+                    <span className="px-3 py-1 bg-indigo-100 text-indigo-800 rounded-full text-sm font-medium">
                       {model.model_type}
                     </span>
                   </div>

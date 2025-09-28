@@ -15,17 +15,24 @@ from services.audit_service import AuditService
 from services.advanced_seo_service import AdvancedSEOService
 from services.ai_engine_service import AIEngineService
 from services.seo_learning_service import SEOLearningService
+from services.real_time_learning_service import real_time_learning_service
+from services.advanced_ai_engine import AdvancedAIEngineService
+from services.nlp_seo_service import NLPSEOService
 from services.report_service import ReportService
 from services.social_media_service import SocialMediaService
 from services.oauth_service import OAuthService
 from services.platform_api_service import PlatformAPIService
+from services.geo_service import GeoService
+from api.content_generation_api import content_generation_bp
+from api.languages_api import languages_bp
 from utils.rate_limiter import RateLimitExceeded, get_client_identifier, apply_rate_limit_config
-from database_pool import SEODatabase
+from database_adapter import get_database
+from swagger_config import api_bp, api
 
 load_dotenv()
 
 # Initialize database with connection pooling
-db = SEODatabase(pool_size=15)
+db = get_database()
 
 # Custom JSON encoder to handle numpy data types
 class NumpyJSONEncoder(json.JSONEncoder):
@@ -40,6 +47,36 @@ class NumpyJSONEncoder(json.JSONEncoder):
 
 app = Flask(__name__)
 app.json_encoder = NumpyJSONEncoder
+
+# Register Swagger API blueprint EARLY to avoid conflicts
+app.register_blueprint(api_bp)
+
+# Register AI Content Generation and Languages API blueprints
+app.register_blueprint(content_generation_bp)
+app.register_blueprint(languages_bp)
+
+# Import API modules to register routes after blueprint registration
+from api.keyword_api import *
+from api.competitor_api import *
+from api.audit_api import *
+from api.social_media_api import register_social_media_routes
+from api.marketing_automation_api import register_marketing_automation_routes
+from api.paid_advertising_api import register_paid_advertising_routes
+from api.content_marketing_api import register_content_marketing_routes
+from api.email_marketing_api import register_email_marketing_routes
+from api.lead_generation_api import register_lead_generation_routes
+from api.analytics_reporting_api import register_analytics_reporting_routes
+from api.integration_management_api import register_integration_management_routes
+
+# Register all API routes immediately after imports
+register_social_media_routes(app)
+register_marketing_automation_routes(app)
+register_paid_advertising_routes(app)
+register_content_marketing_routes(app)
+register_email_marketing_routes(app)
+register_lead_generation_routes(app)
+register_analytics_reporting_routes(app)
+register_integration_management_routes(app)
 
 # CORS middleware
 @app.after_request
@@ -69,10 +106,14 @@ def root():
         }
     })
 
-# Handle preflight requests
+# Handle preflight requests - but exclude swagger routes
 @app.route('/', defaults={'path': ''}, methods=['OPTIONS'])
 @app.route('/<path:path>', methods=['OPTIONS'])
 def options_handler(path):
+    # Skip swagger routes to avoid conflicts
+    if path.startswith('swagger/'):
+        return '', 404
+    
     origin = request.headers.get('Origin', '')
     response = jsonify({'message': 'Preflight check passed'})
     if origin:
@@ -105,10 +146,13 @@ audit_service = AuditService()
 advanced_seo_service = AdvancedSEOService()
 ai_engine_service = AIEngineService()
 seo_learning_service = SEOLearningService(ai_engine_service)
+advanced_ai_engine = AdvancedAIEngineService()
+nlp_seo_service = NLPSEOService()
 report_service = ReportService()
 social_media_service = SocialMediaService()
 oauth_service = OAuthService()
 platform_api_service = PlatformAPIService(oauth_service)
+geo_service = GeoService()
 
 # Helper functions
 def generate_mock_keyword_data(keyword):
@@ -266,8 +310,8 @@ def keyword_research():
 def list_keywords():
     """Get all researched keywords"""
     try:
-        # Use pooled database connection with a custom query
-        with db.pool.get_connection() as conn:
+        # Use database adapter connection
+        with db.get_connection() as conn:
             cursor = conn.cursor()
             
             # Check if table exists
@@ -348,23 +392,25 @@ def analyze_competitor():
 def list_competitors():
     """Get all analyzed competitors"""
     try:
-        conn = db.pool.get_connection()
-        cursor = conn.cursor()
-        cursor.execute('SELECT * FROM competitors ORDER BY created_at DESC LIMIT 20')
-        competitors = cursor.fetchall()
-        
-        result = []
-        for comp in competitors:
-            result.append({
-                'domain': comp[1],
-                'organic_traffic': comp[2],
-                'organic_keywords': comp[3],
-                'backlinks': comp[4],
-                'domain_rating': comp[5],
-                'top_keywords': json.loads(comp[6])
-            })
-        
-        return jsonify(result)
+        with db.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute('SELECT * FROM competitors ORDER BY created_at DESC LIMIT 20')
+            competitors = cursor.fetchall()
+            
+            result = []
+            for comp in competitors:
+                # SQLite competitors table structure: id, domain, keywords, backlinks, traffic, created_at, updated_at
+                keywords_data = json.loads(comp[2]) if comp[2] else []
+                result.append({
+                    'domain': comp[1],
+                    'organic_traffic': comp[4],  # traffic column
+                    'organic_keywords': len(keywords_data) if isinstance(keywords_data, list) else 0,
+                    'backlinks': comp[3],
+                    'domain_rating': 50,  # Default value since not in SQLite schema
+                    'top_keywords': keywords_data[:5] if isinstance(keywords_data, list) else []
+                })
+            
+            return jsonify(result)
         
     except Exception as e:
         return jsonify({'error': str(e)}), 500
@@ -395,30 +441,84 @@ def site_audit():
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
+@app.route('/api/bulk-audit', methods=['POST'])
+@apply_rate_limit_config('heavy_computation', lambda: get_client_identifier(request))
+def bulk_audit():
+    """Bulk site audit endpoint"""
+    try:
+        data = request.get_json()
+        urls = data.get('urls', [])
+        
+        if not urls or not isinstance(urls, list):
+            return jsonify({'error': 'URLs array is required'}), 400
+        
+        if len(urls) > 50:  # Limit to 50 URLs per batch
+            return jsonify({'error': 'Maximum 50 URLs allowed per batch'}), 400
+        
+        results = []
+        for url in urls:
+            try:
+                url = url.strip()
+                if not url:
+                    continue
+                    
+                # Add protocol if missing
+                if not url.startswith('http'):
+                    url = 'https://' + url
+                
+                # Perform real site audit
+                audit_data = audit_service.audit_site(url)
+                
+                # Store in database
+                db.insert_site_audit(audit_data)
+                
+                results.append({
+                    'url': url,
+                    'status': 'success',
+                    'data': audit_data
+                })
+                
+            except Exception as e:
+                results.append({
+                    'url': url,
+                    'status': 'error',
+                    'error': str(e)
+                })
+        
+        return jsonify({
+            'results': results,
+            'total_processed': len(results),
+            'successful': len([r for r in results if r['status'] == 'success']),
+            'failed': len([r for r in results if r['status'] == 'error'])
+        })
+        
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
 @app.route('/api/site-audit/history', methods=['GET'])
 def audit_history():
     """Get site audit history"""
     try:
-        conn = db.pool.get_connection()
-        cursor = conn.cursor()
-        cursor.execute('SELECT * FROM site_audits ORDER BY created_at DESC LIMIT 20')
-        audits = cursor.fetchall()
-        
-        result = []
-        for audit in audits:
-            result.append({
-                'url': audit[1],
-                'crawled_pages': audit[2],
-                'total_issues': audit[3],
-                'errors': audit[4],
-                'warnings': audit[5],
-                'notices': audit[6],
-                'health_score': audit[7],
-                'issues': json.loads(audit[8]),
-                'created_at': audit[9]
-            })
-        
-        return jsonify(result)
+        with db.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute('SELECT * FROM site_audits ORDER BY created_at DESC LIMIT 20')
+            audits = cursor.fetchall()
+            
+            result = []
+            for audit in audits:
+                result.append({
+                    'url': audit[1],
+                    'crawled_pages': audit[2],
+                    'total_issues': audit[3],
+                    'errors': audit[4],
+                    'warnings': audit[5],
+                    'notices': audit[6],
+                    'health_score': audit[7],
+                    'issues': json.loads(audit[8]),
+                    'created_at': audit[9]
+                })
+            
+            return jsonify(result)
         
     except Exception as e:
         return jsonify({'error': str(e)}), 500
@@ -1046,6 +1146,265 @@ def train_ai_models():
             'error': str(e)
         }), 500
 
+# Advanced AI Engine Endpoints
+
+@app.route('/api/ai/neural-network/predict', methods=['POST'])
+def neural_network_predict():
+    """Make predictions using neural network models"""
+    try:
+        data = request.get_json()
+        keyword = data.get('keyword', '')
+        content = data.get('content', '')
+        
+        if not keyword:
+            return jsonify({
+                'success': False,
+                'error': 'Keyword is required'
+            }), 400
+        
+        prediction = advanced_ai_engine.predict_with_neural_network(keyword, content)
+        return jsonify({
+            'success': True,
+            'prediction': prediction
+        })
+        
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+@app.route('/api/ai/ensemble/predict', methods=['POST'])
+def ensemble_predict():
+    """Make predictions using ensemble models"""
+    try:
+        data = request.get_json()
+        keyword = data.get('keyword', '')
+        content = data.get('content', '')
+        
+        if not keyword:
+            return jsonify({
+                'success': False,
+                'error': 'Keyword is required'
+            }), 400
+        
+        prediction = advanced_ai_engine.ensemble_predict(keyword, content)
+        return jsonify({
+            'success': True,
+            'prediction': prediction
+        })
+        
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+@app.route('/api/ai/content/deep-optimize', methods=['POST'])
+def deep_content_optimize():
+    """Optimize content using deep learning models"""
+    try:
+        data = request.get_json()
+        content = data.get('content', '')
+        target_keywords = data.get('target_keywords', [])
+        
+        if not content:
+            return jsonify({
+                'success': False,
+                'error': 'Content is required'
+            }), 400
+        
+        optimization = advanced_ai_engine.optimize_content_with_deep_learning(content, target_keywords)
+        return jsonify({
+            'success': True,
+            'optimization': optimization
+        })
+        
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+# NLP SEO Service Endpoints
+
+@app.route('/api/ai/content/analyze', methods=['POST'])
+def analyze_content_nlp():
+    """Analyze content using NLP techniques"""
+    try:
+        data = request.get_json()
+        content = data.get('content', '')
+        target_keywords = data.get('target_keywords', [])
+        
+        if not content:
+            return jsonify({
+                'success': False,
+                'error': 'Content is required'
+            }), 400
+        
+        analysis = nlp_seo_service.analyze_content(content, target_keywords)
+        return jsonify({
+            'success': True,
+            'analysis': analysis
+        })
+        
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+@app.route('/api/ai/content/score', methods=['POST'])
+def score_content_seo():
+    """Score content for SEO effectiveness"""
+    try:
+        data = request.get_json()
+        content = data.get('content', '')
+        target_keywords = data.get('target_keywords', [])
+        
+        if not content:
+            return jsonify({
+                'success': False,
+                'error': 'Content is required'
+            }), 400
+        
+        score = nlp_seo_service.calculate_seo_score(content, target_keywords)
+        return jsonify({
+            'success': True,
+            'score': score
+        })
+        
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+@app.route('/api/ai/content/competitive-analysis', methods=['POST'])
+def competitive_content_analysis():
+    """Perform competitive content analysis"""
+    try:
+        data = request.get_json()
+        your_content = data.get('your_content', '')
+        competitor_contents = data.get('competitor_contents', [])
+        target_keywords = data.get('target_keywords', [])
+        
+        if not your_content or not competitor_contents:
+            return jsonify({
+                'success': False,
+                'error': 'Your content and competitor contents are required'
+            }), 400
+        
+        analysis = nlp_seo_service.competitive_content_analysis(your_content, competitor_contents, target_keywords)
+        return jsonify({
+            'success': True,
+            'analysis': analysis
+        })
+        
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+# Real-Time Learning Endpoints
+
+@app.route('/api/ai/real-time-status', methods=['GET'])
+def get_real_time_learning_status():
+    """Get real-time learning status"""
+    try:
+        status = real_time_learning_service.get_real_time_status()
+        return jsonify({
+            'success': True,
+            'status': status
+        })
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+@app.route('/api/ai/real-time-learning/start', methods=['POST'])
+def start_real_time_learning():
+    """Start real-time learning"""
+    try:
+        real_time_learning_service.start_learning()
+        return jsonify({
+            'success': True,
+            'message': 'Real-time learning started'
+        })
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+@app.route('/api/ai/real-time-learning/stop', methods=['POST'])
+def stop_real_time_learning():
+    """Stop real-time learning"""
+    try:
+        real_time_learning_service.stop_learning()
+        return jsonify({
+            'success': True,
+            'message': 'Real-time learning stopped'
+        })
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+@app.route('/api/ai/real-time-learning/history', methods=['GET'])
+def get_learning_history():
+    """Get learning history"""
+    try:
+        hours = request.args.get('hours', 24, type=int)
+        history = real_time_learning_service.get_learning_history(hours)
+        return jsonify({
+            'success': True,
+            'history': history
+        })
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+@app.route('/api/ai/real-time-learning/adjust', methods=['POST'])
+def adjust_learning_parameters():
+    """Adjust learning parameters"""
+    try:
+        data = request.get_json()
+        learning_rate = data.get('learning_rate')
+        retrain_interval = data.get('retrain_interval')
+        
+        real_time_learning_service.adjust_learning_parameters(
+            learning_rate=learning_rate,
+            retrain_interval=retrain_interval
+        )
+        
+        return jsonify({
+            'success': True,
+            'message': 'Learning parameters adjusted'
+        })
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+@app.route('/api/ai/real-time-learning/force-retrain', methods=['POST'])
+def force_retrain_models():
+    """Force retrain all models"""
+    try:
+        result = real_time_learning_service.force_retrain_all_models()
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
 @app.route('/api/health', methods=['GET'])
 def health_check():
     """Health check endpoint"""
@@ -1499,12 +1858,12 @@ def oauth_callback(platform):
         
         if result['success']:
             # Redirect to frontend with success message
-            return redirect(f"http://localhost:5174/social-media?connected={platform}&success=true")
+            return redirect(f"http://localhost:5173/social-media?connected={platform}&success=true")
         else:
-            return redirect(f"http://localhost:5174/social-media?error={result['error']}")
+            return redirect(f"http://localhost:5173/social-media?error={result['error']}")
             
     except Exception as e:
-        return redirect(f"http://localhost:5174/social-media?error={str(e)}")
+        return redirect(f"http://localhost:5173/social-media?error={str(e)}")
 
 @app.route('/api/social/accounts', methods=['GET'])
 def get_connected_accounts():
@@ -2804,6 +3163,131 @@ def get_automation_stats():
         return jsonify(stats)
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+
+# ===== GEO-LOCATION & LOCAL SEO ENDPOINTS =====
+
+@app.route('/api/geo/locations', methods=['GET'])
+def get_locations():
+    """Get all locations"""
+    try:
+        locations = geo_service.get_locations()
+        return jsonify({
+            'success': True,
+            'locations': locations,
+            'total': len(locations)
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/geo/locations', methods=['POST'])
+def add_location():
+    """Add a new location"""
+    try:
+        data = request.get_json()
+        name = data.get('name')
+        address = data.get('address')
+        
+        if not name or not address:
+            return jsonify({'success': False, 'error': 'Name and address are required'}), 400
+        
+        result = geo_service.add_location(name, address)
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/geo/locations/<int:location_id>/rankings', methods=['GET'])
+def get_local_rankings(location_id):
+    """Get local rankings for a location"""
+    try:
+        days = request.args.get('days', 30, type=int)
+        rankings = geo_service.get_local_rankings(location_id, days)
+        return jsonify({
+            'success': True,
+            'rankings': rankings,
+            'location_id': location_id,
+            'period_days': days
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/geo/locations/<int:location_id>/rankings', methods=['POST'])
+def track_local_ranking(location_id):
+    """Track a local ranking"""
+    try:
+        data = request.get_json()
+        keyword = data.get('keyword')
+        position = data.get('position')
+        search_volume = data.get('search_volume', 0)
+        local_pack_position = data.get('local_pack_position')
+        
+        if not keyword or position is None:
+            return jsonify({'success': False, 'error': 'Keyword and position are required'}), 400
+        
+        result = geo_service.track_local_ranking(
+            location_id, keyword, position, search_volume, local_pack_position
+        )
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/geo/locations/<int:location_id>/competitors', methods=['GET'])
+def get_local_competitors(location_id):
+    """Get local competitors for a location"""
+    try:
+        radius = request.args.get('radius', 10.0, type=float)
+        competitors = geo_service.find_local_competitors(location_id, radius)
+        return jsonify({
+            'success': True,
+            'competitors': competitors,
+            'location_id': location_id,
+            'radius_km': radius
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/geo/locations/<int:location_id>/keywords/suggestions', methods=['GET'])
+def get_local_keyword_suggestions(location_id):
+    """Get local keyword suggestions"""
+    try:
+        business_type = request.args.get('business_type', 'business')
+        suggestions = geo_service.get_local_search_suggestions(location_id, business_type)
+        return jsonify({
+            'success': True,
+            'suggestions': suggestions,
+            'location_id': location_id,
+            'business_type': business_type
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/geo/locations/<int:location_id>/performance', methods=['GET'])
+def get_local_seo_performance(location_id):
+    """Get local SEO performance analysis"""
+    try:
+        performance = geo_service.analyze_local_seo_performance(location_id)
+        return jsonify({
+            'success': True,
+            'performance': performance,
+            'location_id': location_id
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/geo/locations/<int:location_id>/dashboard', methods=['GET'])
+def get_geo_dashboard(location_id):
+    """Get comprehensive geo analytics dashboard"""
+    try:
+        dashboard_data = geo_service.get_geo_analytics_dashboard(location_id)
+        return jsonify({
+            'success': True,
+            'dashboard': dashboard_data,
+            'location_id': location_id
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+if __name__ == '__main__':
+    app.run(debug=True, host='0.0.0.0', port=5000)
 
 # Analytics and Reporting Endpoints
 @app.route('/api/analytics/overview', methods=['GET'])
